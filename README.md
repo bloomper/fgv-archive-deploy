@@ -135,6 +135,20 @@ all data with sample data built on Spexipedia's sample spex, which the worker th
 credentials* in `fgv-archive-server`'s getting started guide for the users (`fgv-infra-deploy`'s) and the sample share
 links.
 
+## Memory
+
+Every application shares the host, so the Java processes have memory limits and MySQL is kept small. The API's Java heap
+is half of its memory limit and uses the serial garbage collector, which suits small heaps and gives memory back. An
+`OutOfMemoryError` ends the process and Docker starts it again, so look for restarts (`docker compose ps`) and raise the
+limit if they happen. MySQL runs without the Performance Schema and the binary log (backups use `mysqldump`), which
+halves its memory.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `API_MEMORY` | `768m` | The API's memory limit |
+| `WORKER_MEMORY` | `1g` | The worker's memory limit; its heap is 60% of it, as PDFBox and Tika work inside the JVM |
+| `MYSQL_BUFFER_POOL_SIZE` | `128M` | InnoDB's buffer pool; raise it when the database outgrows it |
+
 ## Production
 
 - `.env` from `production.env.example`: `DEPLOY_ENV=production` (the API then refuses sample data),
