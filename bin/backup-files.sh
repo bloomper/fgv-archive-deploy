@@ -8,5 +8,9 @@ cd "$(dirname "$0")/.."
 : "${RESTIC_REPOSITORY:?set RESTIC_REPOSITORY}"
 : "${RESTIC_PASSWORD_FILE:?set RESTIC_PASSWORD_FILE}"
 
-restic backup --tag archive ./data/archive/files
+# The media folder: from the environment or .env, as in compose.yaml
+MEDIA_DIR=${MEDIA_DIR:-$(sed -n 's/^MEDIA_DIR=//p' .env 2>/dev/null | tail -n 1 || true)}
+MEDIA_DIR=${MEDIA_DIR:-./data/archive}
+
+restic backup --tag archive "$MEDIA_DIR/files"
 restic forget --tag archive --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune

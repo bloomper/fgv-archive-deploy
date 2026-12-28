@@ -35,7 +35,7 @@ archive-web ──▶ archive-api ──▶ archive-mysql
 | `staging.env.example`, `production.env.example` | Templates for `.env`                                     |
 | `bin/init-secrets.sh`         | Generates secrets into `secrets/` and copies the client secrets from `fgv-infra-deploy` |
 | `bin/backup-db.sh`            | Dumps the database into `backups/`, pruning dumps older than 14 days       |
-| `bin/backup-files.sh`         | Backs up `data/archive/files/` with restic                                 |
+| `bin/backup-files.sh`         | Backs up the archive's files (`MEDIA_DIR/files/`) with restic              |
 
 | `.env` variable | Image                         | Source repo          |
 |-----------------|-------------------------------|----------------------|
@@ -107,6 +107,7 @@ script again to get it.
 | `SPEXIPEDIA_GRAPHQL_URL`          | Spexipedia's GraphQL endpoint on the shared network: spex and the change feed |
 | `SPEXIPEDIA_WEB_URL`              | Spexipedia's web: editors' *Edit in Spexipedia* for numbers, and the application switcher |
 | `SPEXREGISTER_WEB_URL`, `REVIVAL_WEB_URL`, `SPEXIFY_WEB_URL`, `SPEXFLIX_WEB_URL`, `SPEXGRAM_WEB_URL` | The other applications, for the application switcher |
+| `MEDIA_DIR`                       | The host's folder for the archive's files and previews (default `./data/archive`); see *Media on another disk* |
 | `API_IMPORT_SAMPLE_DATA`          | `true` on staging only: replaces all data at every start                     |
 | `API_SAMPLE_DATA_SIZE`            | `small` or `large`                                                           |
 | `SUPPORT_EMAIL`, `FEEDBACK_EMAIL` | Shown on the Support and About pages                                         |
@@ -120,13 +121,38 @@ the editors from Keycloak needs `realm-management`'s `view-users` and `view-clie
 
 ## Storage
 
-Everything lies under `data/archive/`, mounted into the API and the worker:
+Everything lies under `MEDIA_DIR` (`data/archive/` by default), mounted into the API and the worker:
 
 | Folder      | Content                                                | Back up |
 |-------------|--------------------------------------------------------|---------|
 | `files/`    | The uploaded files, by version and file id             | Yes, `bin/backup-files.sh` |
 | `previews/` | First-page previews; the `FILE_BACKFILL` job remakes missing ones | No |
 | `uploads/`  | Unfinished uploads, deleted after 24 hours             | No      |
+
+### Media on another disk
+
+`MEDIA_DIR` in `.env` moves the archive's files and previews to another disk or a network share, e.g. `MEDIA_DIR=/mnt/media/fgv/archive`.
+Without it they lie in `data/archive/`. The database, imports and logs stay on the local disk;
+databases don't belong on a network share.
+
+```shell
+sudo mkdir -p /mnt/media/fgv/archive
+sudo chown -R 1000:1000 /mnt/media/fgv/archive
+```
+
+The containers write as UID 1000. An NFS server may refuse `chown` from root; set the owner on the server then.
+
+Use a folder below the mount point, not the mount point itself. Docker doesn't create a missing `MEDIA_DIR`, so the
+containers fail to start when the disk isn't mounted instead of writing to the local disk. Docker doesn't try again by
+itself, so let it wait for the mount when the host starts, with `sudo systemctl edit docker`:
+
+```ini
+[Unit]
+RequiresMountsFor=/mnt/media
+```
+
+To move an existing deployment: `docker compose down`, copy with `sudo rsync -aH data/archive/ <MEDIA_DIR>/`, set
+`MEDIA_DIR`, and `docker compose up -d`. Delete the old folder when everything works.
 
 ## First start
 
