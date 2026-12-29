@@ -14,7 +14,7 @@ Browser ──https──▶ Cloudflare ──tunnel──▶ cloudflared ─┬
 
 archive-web ──▶ archive-api ──▶ archive-mysql
                 archive-worker ──▶ archive-mysql                 (reads text, renders previews)
-                archive-api ──▶ keycloak-server, spexipedia-api, mail relay (fgv network)
+                archive-api ──▶ keycloak-server, spexipedia-api, spexify-api, mail relay (fgv network)
                 spexipedia-api ──▶ archive-api (spexipediaLinks, /api/sync/notify)   (fgv network)
 ```
 
@@ -50,6 +50,8 @@ archive-web ──▶ archive-api ──▶ archive-mysql
   change feed. Its sample data adds Spexarkivet as a recipient of change notices; in production an admin adds it under
   *Administration → Mottagare av ändringar* (`fgv-archive-service`, `http://archive-api:8080/api/sync/notify`).
 - `fgv-infra-deploy`'s `bin/seed-users.sh` run, for the sample users and their roles.
+- Optionally `fgv-spexify-deploy`, for *Listen in Spexify* on arrangements; the realm then gives `fgv-archive-service` the
+  role `ARCHIVE` on `fgv-spexify`.
 - Disk for the files: the whole archive is expected to stay well below 100 GB.
 
 ## 2. Cloudflare (staging only)
@@ -106,7 +108,8 @@ script again to get it.
 | `SMTP_*`, `MAIL_FROM`             | The mail relay for requests for access to restricted files; Mailpit on staging |
 | `SPEXIPEDIA_GRAPHQL_URL`          | Spexipedia's GraphQL endpoint on the shared network: spex and the change feed |
 | `SPEXIPEDIA_WEB_URL`              | Spexipedia's web: editors' *Edit in Spexipedia* for numbers, and the application switcher |
-| `SPEXREGISTER_WEB_URL`, `REVIVAL_WEB_URL`, `SPEXIFY_WEB_URL`, `SPEXFLIX_WEB_URL`, `SPEXGRAM_WEB_URL` | The other applications, for the application switcher |
+| `SPEXIFY_GRAPHQL_URL`, `SPEXIFY_WEB_URL` | Spexify, for *Listen in Spexify* on arrangements (`http://spexify-api:8080/api/graphql` when unset; empty without Spexify); also the application switcher |
+| `SPEXREGISTER_WEB_URL`, `REVIVAL_WEB_URL`, `SPEXFLIX_WEB_URL`, `SPEXGRAM_WEB_URL` | The other applications, for the application switcher |
 | `MEDIA_DIR`                       | The host's folder for the archive's files and previews (default `./data/archive`); see *Media on another disk* |
 | `API_IMPORT_SAMPLE_DATA`          | `true` on staging only: replaces all data at every start                     |
 | `API_SAMPLE_DATA_SIZE`            | `small` or `large`                                                           |
