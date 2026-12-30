@@ -34,7 +34,7 @@ archive-web ──▶ archive-api ──▶ archive-mysql
 | `compose.tunnel.yaml`         | `cloudflared` connector for `WEB_HOST` and `API_HOST`, staging only        |
 | `staging.env.example`, `production.env.example` | Templates for `.env`                                     |
 | `bin/init-secrets.sh`         | Generates secrets into `secrets/` and copies the client secrets from `fgv-infra-deploy` |
-| `bin/backup-db.sh`            | Dumps the database into `backups/`, pruning dumps older than 14 days       |
+| `bin/backup-db.sh`            | Backs up the database with restic, encrypted, keeping 14 days       |
 | `bin/backup-files.sh`         | Backs up the archive's files (`MEDIA_DIR/files/`) with restic              |
 
 | `.env` variable | Image                         | Source repo          |
@@ -178,6 +178,17 @@ halves its memory.
 | `WORKER_MEMORY` | `1g` | The worker's memory limit; its heap is 60% of it, as PDFBox and Tika work inside the JVM |
 | `MYSQL_BUFFER_POOL_SIZE` | `128M` | InnoDB's buffer pool; raise it when the database outgrows it |
 
+## Backups
+
+`bin/backup-db.sh` and `bin/backup-files.sh` back up to restic, which encrypts everything. Schedule both nightly in cron as
+`fgv-infra-deploy`'s *Backups with restic* describes, which also covers the repository and its password. `BACKUP_KEEP_DAYS` sets how
+many days of database backups to keep (default 14). To restore the latest dump:
+
+```shell
+restic dump --tag archive-db --path /archive-mysql.sql latest archive-mysql.sql | docker compose exec -T archive-mysql \
+  sh -c 'MYSQL_PWD=$(cat /run/secrets/MYSQL_ROOT_PASSWORD) mysql -uroot "$MYSQL_DATABASE"'
+```
+
 ## Production
 
 - `.env` from `production.env.example`: `DEPLOY_ENV=production` (the API then refuses sample data),
@@ -189,7 +200,7 @@ halves its memory.
   `/share/<token>` or `/api/share/<token>/…` (and in a `Referer` naming such a page) opens what the link shares to
   whoever reads the log.
   Mask it (see *Share link tokens in access logs*). The web and the API never log tokens themselves.
-- `bin/backup-db.sh` and `bin/backup-files.sh` in cron, with `backups/` copied off the host.
+- `bin/backup-db.sh` and `bin/backup-files.sh` in cron (see *Backups*).
 - Existing material is moved in once with `fgv-archive-migration`.
 
 ## Share link tokens in access logs

@@ -12,5 +12,5 @@ cd "$(dirname "$0")/.."
 MEDIA_DIR=${MEDIA_DIR:-$(sed -n 's/^MEDIA_DIR=//p' .env 2>/dev/null | tail -n 1 || true)}
 MEDIA_DIR=${MEDIA_DIR:-./data/archive}
 
-restic backup --tag archive "$MEDIA_DIR/files"
-restic forget --tag archive --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
+restic backup --retry-lock 30m --tag archive "$MEDIA_DIR/files"
+restic forget --retry-lock 30m --tag archive --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
